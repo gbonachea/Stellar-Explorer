@@ -15,6 +15,7 @@ public:
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private slots:
     void newTab(const QString &path = QString());
@@ -37,6 +38,8 @@ private slots:
 private:
     QTabWidget *m_tabs;
     QLineEdit  *m_address;
+    QPoint m_dragOffset;
+    bool m_draggingWindow = false;
 
     QAction *m_actBack;
     QAction *m_actUp;

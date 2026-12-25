@@ -35,11 +35,12 @@ Gestor de archivos para Linux escrito en **C++/Qt6**, moderno, rápido y portabl
 
 ## Requisitos
 
-- **Compilación**: CMake ≥ 3.16, GCC/Clang con C++17, Qt6 (qt6-base-dev)
-- **Ejecución**: Linux con X11 o Wayland, librerías Qt6 instaladas (o usar la versión portable)
+- **Compilación**: CMake ≥ 3.21, GCC/Clang con C++17 y Qt ≥ 6.10 con Widgets y Quick.
+- **Ejecución**: Linux con X11 o Wayland y los módulos Qt Quick/QML instalados, o la versión portable.
 
 ```bash
-sudo apt install cmake g++ qt6-base-dev
+sudo apt install cmake g++ qt6-base-dev qt6-declarative-dev qml6-module-qtquick \
+    qml6-module-qtqml qml6-module-qtqml-models qml6-module-qtqml-workerscript
 ```
 
 ## Compilar y ejecutar

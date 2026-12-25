@@ -5,8 +5,10 @@
 #include <QIcon>
 #include <QTextStream>
 #include <QProcess>
+#include <QStandardPaths>
 #include "mainwindow.h"
 #include "configdialog.h"
+#include "quickexplorer.h"
 
 static const QString APP_NAME    = "Stellar Explorer";
 static const QString ORG_NAME    = "StellarExplorer";
@@ -23,10 +25,21 @@ int main(int argc, char *argv[])
     // Forzar tema de iconos del sistema para que QFileSystemModel/QFileIconProvider
     // usen el tema correcto incluso en portables o si el platform theme GTK no carga.
     auto detectIconTheme = []() -> QString {
+        const QString desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP");
+        if (desktop.contains("KDE", Qt::CaseInsensitive)) {
+            const QString config = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation);
+            const QSettings kde(config + "/kdeglobals", QSettings::IniFormat);
+            const QString theme = kde.value("Icons/Theme").toString();
+            if (!theme.isEmpty()) return theme;
+        }
+        const QString platformTheme = QIcon::themeName();
+        if (!platformTheme.isEmpty() && platformTheme != "hicolor") return platformTheme;
+
         auto tryGSettings = [](const char *schema) -> QString {
             QProcess p;
             p.start("gsettings", {"get", schema, "icon-theme"});
-            if (p.waitForStarted() && p.waitForFinished(2000)) {
+            if (p.waitForStarted() && p.waitForFinished(2000)
+                && p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0) {
                 QString out = QString::fromUtf8(p.readAllStandardOutput().trimmed());
                 out.remove('"').remove("'");
                 if (!out.isEmpty())
@@ -78,31 +91,15 @@ int main(int argc, char *argv[])
         }
     }
 
-    // Cargar themes.css
-    QString cssPath = QDir(QCoreApplication::applicationDirPath()).filePath("themes.css");
-    QFile cssFile(cssPath);
-    if (cssFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        app.setStyleSheet(QString::fromUtf8(cssFile.readAll()));
-        cssFile.close();
-    }
-
-    // Aplicar tema guardado en la configuración
     QSettings settings;
-    QString theme = settings.value("theme", "Sistema").toString();
-
-    ConfigDialog configHelper;   // solo para usar getDarkPalette / getLightPalette
-
-    auto isDarkSystem = [&]() -> bool {
-        return QApplication::palette().window().color().lightness() < 128;
-    };
-
-    if (theme == "Oscuro" || (theme == "Sistema" && isDarkSystem())) {
-        app.setProperty("theme", "dark");
-        app.setPalette(configHelper.getDarkPalette());
-    } else {
-        app.setProperty("theme", "light");
-        app.setPalette(configHelper.getLightPalette());
+    // Adoptar el tema nuevo una sola vez si se conservaba el valor anterior.
+    if (!settings.value("stellar_theme_initialized", false).toBool()) {
+        if (settings.value("theme", "Sistema").toString() == "Sistema")
+            settings.setValue("theme", "Estelar");
+        settings.setValue("stellar_theme_initialized", true);
     }
+    ConfigDialog configHelper;
+    configHelper.applyTheme(settings.value("theme", "Estelar").toString());
 
     // Manejar argumentos de línea de comandos
     QString startPath = QDir::homePath();
@@ -114,6 +111,14 @@ int main(int argc, char *argv[])
         }
         if (!arg.startsWith('-'))
             startPath = arg;
+    }
+
+    if (app.property("theme").toString() == "stellar") {
+        QuickExplorer window(startPath);
+        if (window.isReady()) {
+            window.show();
+            return app.exec();
+        }
     }
 
     MainWindow w(startPath);

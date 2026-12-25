@@ -32,7 +32,10 @@ public:
     void newFolder();
     void renameSelected();
     void deleteSelected();
+    void deleteSelectedPermanently();
     void copySelected();
+    void selectAll();
+    void openSelected();
     void cutSelected();
     void pasteIntoCurrent();
 
@@ -40,6 +43,8 @@ public:
     void applySettings();
 
 signals:
+    void directoryChanged(const QString &path);
+    void requestSettings();
     void requestOpenPath(const QString &path);
     void statusMessage(const QString &msg);
 
@@ -53,6 +58,11 @@ private slots:
     void changeIconSize(int value);
 
 private:
+    friend class QuickExplorer;
+    void entryMenu(const QModelIndex &index, const QPoint &globalPosition);
+    void trashEntryMenu(const QModelIndex &index, const QPoint &globalPosition,
+                        class QStandardItemModel *model);
+
     // --- Widgets ---
     Breadcrumbs      *m_breadcrumbs;
     QLineEdit        *m_searchEdit;
@@ -65,8 +75,7 @@ private:
 
     // --- Estado ---
     QString          m_currentPath;
-    QStringList      m_clipboardPaths;
-    QString          m_clipboardMode;   // "copy" o "cut"
+    void putFilesOnClipboard(bool cut);
     QList<QString>   m_history;
     int              m_historyIndex;
 

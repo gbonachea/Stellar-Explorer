@@ -5,6 +5,14 @@
 #include <QStyle>
 
 #include <QToolBar>
+#include <QLabel>
+#include <QToolButton>
+#include <QVBoxLayout>
+#include <QMouseEvent>
+#include <QWindow>
+#include <QTabBar>
+#include <QSizeGrip>
+#include <QStandardPaths>
 #include <QStatusBar>
 #include <QShortcut>
 #include <QKeySequence>
@@ -12,14 +20,31 @@
 #include <QDir>
 #include <QCloseEvent>
 #include <QCoreApplication>
+#include <QApplication>
 #include <QWidget>
 #include <QHBoxLayout>
+
+namespace {
+
+QIcon tabIcon(const QString &path)
+{
+    if (path == QStandardPaths::writableLocation(QStandardPaths::DownloadLocation))
+        return QIcon(":/icons/line/download.svg");
+    if (path == QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
+        return QIcon(":/icons/line/document.svg");
+    return QIcon(":/icons/stellar-folder.svg");
+}
+
+}
 
 MainWindow::MainWindow(const QString &startPath, QWidget *parent)
     : QMainWindow(parent)
 {
     setWindowTitle("Stellar Explorer");
     setWindowIcon(QIcon(":/icons/StellarExplorer.png"));
+    const bool stellar = qApp->property("theme").toString() == "stellar";
+    if (stellar)
+        setWindowFlag(Qt::FramelessWindowHint);
 
     // Restaurar geometría
     QSettings settings;
@@ -36,12 +61,78 @@ MainWindow::MainWindow(const QString &startPath, QWidget *parent)
     setCentralWidget(m_tabs);
 
     // Barra de herramientas
-    QToolBar *tb = addToolBar("Main");
+    auto *brand = new QWidget(m_tabs);
+    brand->setObjectName("brand");
+    auto *brandLayout = new QHBoxLayout(brand);
+    brandLayout->setContentsMargins(24, 0, 28, 0);
+    auto *badge = new QLabel(brand);
+    badge->setPixmap(QIcon(":/icons/stellar-folder.svg").pixmap(36));
+    brandLayout->addWidget(badge);
+    auto *title = new QLabel("Stellar Explorer", brand);
+    brandLayout->addWidget(title);
+    if (stellar) {
+        brand->installEventFilter(this);
+        m_tabs->installEventFilter(this);
+        m_tabs->tabBar()->installEventFilter(this);
+        m_tabs->setIconSize(QSize(27, 27));
+        brand->setCursor(Qt::OpenHandCursor);
+        title->setAttribute(Qt::WA_TransparentForMouseEvents);
+        badge->setAttribute(Qt::WA_TransparentForMouseEvents);
+        brand->setFixedHeight(54);
+        auto *controls = new QWidget(m_tabs);
+        auto *controlsLayout = new QHBoxLayout(controls);
+        controlsLayout->setContentsMargins(6, 0, 12, 0);
+        auto addControl = [controls, controlsLayout](const QString &text, const QString &label) {
+            auto *button = new QToolButton(controls);
+            button->setText(text);
+            button->setToolTip(label);
+            button->setAccessibleName(label);
+            button->setProperty("windowControl", true);
+            controlsLayout->addWidget(button);
+            return button;
+        };
+        connect(addControl("−", "Minimizar"), &QToolButton::clicked, this, &MainWindow::showMinimized);
+        connect(addControl("□", "Maximizar o restaurar"), &QToolButton::clicked, this, [this] {
+            isMaximized() ? showNormal() : showMaximized();
+        });
+        connect(addControl("×", "Cerrar"), &QToolButton::clicked, this, &MainWindow::close);
+        m_tabs->setCornerWidget(controls);
+    }
+    m_tabs->setCornerWidget(brand, Qt::TopLeftCorner);
+    auto *plus = new QToolButton(m_tabs);
+    plus->setText("+");
+    plus->setObjectName("newTabButton");
+    plus->setToolTip("Nueva pestaña");
+    connect(plus, &QToolButton::clicked, this, &MainWindow::newTabHere);
+    if (stellar) {
+        auto positionPlus = [this, plus] {
+            auto *bar = m_tabs->tabBar();
+            plus->move(bar->geometry().right() + 6, 7);
+            plus->setVisible(plus->geometry().right() < m_tabs->cornerWidget()->geometry().left());
+            plus->raise();
+        };
+        connect(m_tabs->tabBar(), &QTabBar::currentChanged, this, positionPlus);
+        QMetaObject::invokeMethod(this, [this, positionPlus] {
+            if (windowHandle())
+                connect(windowHandle(), &QWindow::widthChanged, this, positionPlus, Qt::QueuedConnection);
+            positionPlus();
+        }, Qt::QueuedConnection);
+    } else {
+        m_tabs->setCornerWidget(plus);
+    }
+    QToolBar *tb = new QToolBar(this);
+    connect(m_tabs, &QTabWidget::currentChanged, this, [this, tb] {
+        if (auto *tab = currentTab()) {
+            static_cast<QVBoxLayout *>(tab->layout())->insertWidget(0, tb);
+            tb->show();
+            m_address->setText(tab->currentPath());
+        }
+    });
     tb->setIconSize(QSize(20, 20));
 
-    m_actBack    = tb->addAction(iconWithFallback(":/icons/atras.png",        "go-previous",        QStyle::SP_ArrowBack),     "Atrás");
-    m_actUp      = tb->addAction(iconWithFallback(":/icons/arriba.png",       "go-up",              QStyle::SP_ArrowUp),       "Arriba");
-    m_actForward = tb->addAction(iconWithFallback(":/icons/adelante.png",     "go-next",            QStyle::SP_ArrowForward),  "Adelante");
+    m_actBack    = tb->addAction((stellar ? QIcon(":/icons/line/back.svg") : iconWithFallback(":/icons/atras.png",        "go-previous",        QStyle::SP_ArrowBack)),     "Atrás");
+    m_actForward = tb->addAction((stellar ? QIcon(":/icons/line/forward.svg") : iconWithFallback(":/icons/adelante.png",     "go-next",            QStyle::SP_ArrowForward)),  "Adelante");
+    m_actUp      = tb->addAction((stellar ? QIcon(":/icons/line/up.svg") : iconWithFallback(":/icons/arriba.png",       "go-up",              QStyle::SP_ArrowUp)),       "Arriba");
     tb->addSeparator();
 
     // Barra de dirección
@@ -55,17 +146,17 @@ MainWindow::MainWindow(const QString &startPath, QWidget *parent)
     tb->addWidget(addrw);
     tb->addSeparator();
 
-    m_actNewTab    = tb->addAction(iconWithFallback(":/icons/new_tab.png",    "tab-new",            QStyle::SP_FileIcon),            "Nueva pestaña");
-    m_actNewFolder = tb->addAction(iconWithFallback(":/icons/new_folde.png",  "folder-new",         QStyle::SP_FileDialogNewFolder), "Carpeta nueva");
-    m_actRename    = tb->addAction(iconWithFallback(":/icons/escribir.png",   "document-rename",    QStyle::SP_FileIcon),            "Renombrar");
-    m_actDelete    = tb->addAction(iconWithFallback(":/icons/delete.png",     "edit-delete",        QStyle::SP_TrashIcon),           "Eliminar");
+    m_actNewTab    = tb->addAction((stellar ? QIcon(":/icons/line/plus.svg") : iconWithFallback(":/icons/new_tab.png",    "tab-new",            QStyle::SP_FileIcon)),            "Nueva pestaña");
+    m_actNewFolder = tb->addAction((stellar ? QIcon(":/icons/line/folder.svg") : iconWithFallback(":/icons/new_folde.png",  "folder-new",         QStyle::SP_FileDialogNewFolder)), "Carpeta nueva");
+    m_actRename    = tb->addAction((stellar ? QIcon(":/icons/line/rename.svg") : iconWithFallback(":/icons/escribir.png",   "document-rename",    QStyle::SP_FileIcon)),            "Renombrar");
+    m_actDelete    = tb->addAction((stellar ? QIcon(":/icons/line/delete.svg") : iconWithFallback(":/icons/delete.png",     "edit-delete",        QStyle::SP_TrashIcon)),           "Eliminar");
     tb->addSeparator();
-    m_actCopy      = tb->addAction(iconWithFallback(":/icons/copiar.png",     "edit-copy",          QStyle::SP_FileIcon),            "Copiar");
-    m_actCut       = tb->addAction(iconWithFallback(":/icons/cortar.png",     "edit-cut",           QStyle::SP_FileIcon),            "Cortar");
-    m_actPaste     = tb->addAction(iconWithFallback(":/icons/pegar.png",      "edit-paste",         QStyle::SP_FileIcon),            "Pegar");
+    m_actCopy      = tb->addAction((stellar ? QIcon(":/icons/line/document.svg") : iconWithFallback(":/icons/copiar.png",     "edit-copy",          QStyle::SP_FileIcon)),            "Copiar");
+    m_actCut       = tb->addAction((stellar ? QIcon(":/icons/line/cut.svg") : iconWithFallback(":/icons/cortar.png",     "edit-cut",           QStyle::SP_FileIcon)),            "Cortar");
+    m_actPaste     = tb->addAction((stellar ? QIcon(":/icons/line/paste.svg") : iconWithFallback(":/icons/pegar.png",      "edit-paste",         QStyle::SP_FileIcon)),            "Pegar");
     tb->addSeparator();
-    m_actRefresh   = tb->addAction(iconWithFallback(":/icons/refrescar.png",  "view-refresh",       QStyle::SP_BrowserReload),       "Refrescar");
-    m_actConfig    = tb->addAction(iconWithFallback(":/icons/configuracion.png","preferences-system",QStyle::SP_FileDialogDetailedView), "Configuración");
+    m_actRefresh   = tb->addAction((stellar ? QIcon(":/icons/line/refresh.svg") : iconWithFallback(":/icons/refrescar.png",  "view-refresh",       QStyle::SP_BrowserReload)),       "Refrescar");
+    m_actConfig    = tb->addAction((stellar ? QIcon(":/icons/line/gear.svg") : iconWithFallback(":/icons/configuracion.png","preferences-system",QStyle::SP_FileDialogDetailedView)), "Configuración");
     m_actConfig->setStatusTip("Abrir configuración");
 
     // Atajos de teclado
@@ -79,8 +170,61 @@ MainWindow::MainWindow(const QString &startPath, QWidget *parent)
     new QShortcut(QKeySequence("Alt+Right"), this, SLOT(onForward()));
     new QShortcut(QKeySequence("Alt+Up"),    this, SLOT(onUp()));
     new QShortcut(QKeySequence("Ctrl+Q"),    this, SLOT(close()));
+    new QShortcut(QKeySequence("Ctrl+L"),    this, [this] {
+        m_address->setFocus();
+        m_address->selectAll();
+    });
+
+    // Atajos que no deben interferir mientras se escribe en la barra de dirección.
+    QList<QShortcut *> fileShortcuts;
+    auto addFileShortcut = [this, &fileShortcuts](const QString &sequence, auto action) {
+        auto *shortcut = new QShortcut(QKeySequence(sequence), this);
+        connect(shortcut, &QShortcut::activated, this, action);
+        fileShortcuts.append(shortcut);
+    };
+    addFileShortcut("Ctrl+A",       [this] { if (auto *t = currentTab()) t->selectAll(); });
+    addFileShortcut("Delete",       [this] { if (auto *t = currentTab()) t->deleteSelected(); });
+    addFileShortcut("Shift+Delete", [this] { if (auto *t = currentTab()) t->deleteSelectedPermanently(); });
+    addFileShortcut("Backspace",    [this] { onUp(); });
+    addFileShortcut("Return",       [this] { if (auto *t = currentTab()) t->openSelected(); });
+    addFileShortcut("Enter",        [this] { if (auto *t = currentTab()) t->openSelected(); });
+    addFileShortcut("F2",           [this] { onRename(); });
+    addFileShortcut("Ctrl+Shift+N", [this] { onNewFolder(); });
+    addFileShortcut("Ctrl+H",       [this] {
+        QSettings settings;
+        const bool hidden = !settings.value("show_hidden", false).toBool();
+        settings.setValue("show_hidden", hidden);
+        for (int i = 0; i < m_tabs->count(); ++i) {
+            if (auto *tab = qobject_cast<FileTab *>(m_tabs->widget(i)))
+                tab->applySettings();
+        }
+        statusBar()->showMessage(hidden ? "Mostrando archivos ocultos"
+                                        : "Ocultando archivos ocultos");
+    });
+    auto syncFileShortcuts = [fileShortcuts](QWidget *, QWidget *now) {
+        const bool editing = qobject_cast<QLineEdit *>(now) != nullptr;
+        for (auto *shortcut : fileShortcuts)
+            shortcut->setEnabled(!editing);
+    };
+    connect(qApp, &QApplication::focusChanged, this, syncFileShortcuts);
 
     statusBar();
+    if (stellar) {
+        statusBar()->setSizeGripEnabled(false);
+        auto *grip = new QSizeGrip(this);
+        m_tabs->tabBar()->setExpanding(false);
+        auto repositionGrip = [this, grip] {
+            grip->move(width() - grip->width(), height() - grip->height());
+            grip->raise();
+        };
+        QMetaObject::invokeMethod(this, [this, repositionGrip] {
+            if (windowHandle()) {
+                connect(windowHandle(), &QWindow::widthChanged, this, repositionGrip, Qt::QueuedConnection);
+                connect(windowHandle(), &QWindow::heightChanged, this, repositionGrip, Qt::QueuedConnection);
+            }
+            repositionGrip();
+        }, Qt::QueuedConnection);
+    }
 
     // Conexiones barra de herramientas
     connect(m_actNewTab,    &QAction::triggered, this, &MainWindow::newTabHere);
@@ -104,6 +248,45 @@ MainWindow::MainWindow(const QString &startPath, QWidget *parent)
             this, &MainWindow::updateNavigationButtons);
 }
 
+bool MainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    const auto type = event->type();
+    if (type != QEvent::MouseButtonPress && type != QEvent::MouseButtonDblClick
+        && type != QEvent::MouseMove && type != QEvent::MouseButtonRelease)
+        return QMainWindow::eventFilter(watched, event);
+
+    auto *mouse = static_cast<QMouseEvent *>(event);
+    const QPoint global = mouse->globalPosition().toPoint();
+    if (m_draggingWindow && type == QEvent::MouseMove && mouse->buttons().testFlag(Qt::LeftButton)) {
+        move(global - m_dragOffset);
+        return true;
+    }
+    if (type == QEvent::MouseButtonRelease && mouse->button() == Qt::LeftButton)
+        m_draggingWindow = false;
+
+    auto *bar = m_tabs->tabBar();
+    const bool titleArea = watched->objectName() == "brand"
+        || (watched == m_tabs && mouse->position().y() <= bar->geometry().bottom())
+        || (watched == bar && bar->tabAt(mouse->position().toPoint()) < 0);
+    if (!titleArea || mouse->button() != Qt::LeftButton)
+        return QMainWindow::eventFilter(watched, event);
+
+    if (type == QEvent::MouseButtonDblClick) {
+        isMaximized() ? showNormal() : showMaximized();
+        return true;
+    }
+    if (type == QEvent::MouseButtonPress) {
+        if (windowHandle() && windowHandle()->startSystemMove())
+            return true;
+        if (!isMaximized()) {
+            m_dragOffset = global - frameGeometry().topLeft();
+            m_draggingWindow = true;
+            return true;
+        }
+    }
+    return QMainWindow::eventFilter(watched, event);
+}
+
 // -----------------------------------------------------------------------
 FileTab *MainWindow::currentTab() const
 {
@@ -117,12 +300,20 @@ void MainWindow::newTab(const QString &path)
 {
     QString p = path.isEmpty() ? QDir::homePath() : path;
     FileTab *tab = new FileTab(p, this);
+    connect(tab, &FileTab::directoryChanged, this, [this, tab](const QString &path) {
+        QString name = QDir(path).dirName();
+        const int index = m_tabs->indexOf(tab);
+        m_tabs->setTabText(index, name.isEmpty() ? path : name);
+        m_tabs->setTabIcon(index, tabIcon(path));
+        if (tab == currentTab()) m_address->setText(path);
+    });
     connect(tab, &FileTab::statusMessage, this, [this](const QString &msg){ statusBar()->showMessage(msg); });
     connect(tab, &FileTab::requestOpenPath, this, &MainWindow::newTab);
+    connect(tab, &FileTab::requestSettings, this, &MainWindow::showConfig);
 
     QString name = QDir(p).dirName();
     if (name.isEmpty()) name = p;
-    int idx = m_tabs->addTab(tab, name);
+    int idx = m_tabs->addTab(tab, tabIcon(tab->currentPath()), name);
     m_tabs->setCurrentIndex(idx);
     m_address->setText(tab->currentPath());
 }

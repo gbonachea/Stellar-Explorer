@@ -4,6 +4,7 @@
 #include <QComboBox>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QVariantMap>
 
 // Equivalente a ConfigDialog en Python.
 // Tres pestañas: General, Temas, Acerca de
@@ -15,12 +16,18 @@ public:
 
     QPalette getDarkPalette()  const;
     QPalette getLightPalette() const;
+    void applyTheme(const QString &theme);
+    Q_INVOKABLE QVariantMap preferences() const;
+    Q_INVOKABLE void savePreferences(const QVariantMap &values);
+    Q_INVOKABLE void moveWindow();
+    Q_INVOKABLE void cancel() { reject(); }
 
 private slots:
     void chooseColor();
     void accept() override;
 
 private:
+    QColor m_selectedColor;
     // --- General ---
     QCheckBox   *m_showHidden;
     QCheckBox   *m_showThumbnails;
@@ -29,8 +36,7 @@ private:
     QLineEdit   *m_execExtensions;
 
     // --- Temas ---
-    QComboBox   *m_themeSelector;
+    QComboBox   *m_fileIconTheme;
     QPushButton *m_accentColor;
 
-    void applyTheme(const QString &theme);
 };

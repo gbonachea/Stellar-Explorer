@@ -5,36 +5,36 @@
 set -e
 
 APP="StellarExplorer"
-PORTABLE_DIR="${APP}-Portable"
-BUILD_DIR="build"
+PORTABLE_DIR="${PORTABLE_DIR:-${APP}-Portable}"
+BUILD_DIR="${BUILD_DIR:-build}"
 
 echo "=========================================="
 echo " Creando versión portable de $APP"
 echo "=========================================="
 
 # --- Localizar Qt (preferentemente /opt/qt/<versión>/gcc_64) ---
-QT_DIR="$(ls -d /opt/qt/*/gcc_64 2>/dev/null | sort -V | tail -1)"
-if [ -z "$QT_DIR" ] || [ ! -d "$QT_DIR" ]; then
-    echo "❌ No se encontró Qt en /opt/qt/*/gcc_64"
+QT_DIR="${QT_DIR:-$(ls -d /opt/qt/*/gcc_64 2>/dev/null | sort -V | tail -1)}"
+QMAKE="${QT_DIR:+$QT_DIR/bin/qmake}"
+if [ -z "$QMAKE" ]; then QMAKE="$(command -v qmake6 || true)"; fi
+if [ ! -x "$QMAKE" ]; then
+    echo "❌ No se encontró Qt 6.10 o posterior con Qt Quick"
     exit 1
 fi
-export QT_DIR
-export PATH="$QT_DIR/bin:$PATH"
-export LD_LIBRARY_PATH="$QT_DIR/lib:${LD_LIBRARY_PATH}"
-echo "🔧 Usando Qt: $QT_DIR ($("$QT_DIR/bin/qmake" -query QT_VERSION 2>/dev/null))"
+QT_LIB_DIR="$("$QMAKE" -query QT_INSTALL_LIBS)"
+QT_PLUGIN_DIR="$("$QMAKE" -query QT_INSTALL_PLUGINS)"
+QT_QML_DIR="$("$QMAKE" -query QT_INSTALL_QML)"
+export LD_LIBRARY_PATH="$QT_LIB_DIR:${LD_LIBRARY_PATH}"
+echo "🔧 Usando Qt: $("$QMAKE" -query QT_VERSION)"
 
 # --- Compilar ---
 echo "🔨 Compilando..."
 cd "$(dirname "$0")"
-mkdir -p "$BUILD_DIR"
-cd "$BUILD_DIR"
-cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_PREFIX_PATH="$QT_DIR"
-cmake --build . -- -j"$(nproc)"
-cd ..
+cmake -S . -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DQt6_DIR="$QT_LIB_DIR/cmake/Qt6"
+cmake --build "$BUILD_DIR" --parallel "${BUILD_JOBS:-$(nproc)}"
 
 # --- Limpiar y crear estructura portable ---
-rm -rf "$PORTABLE_DIR"
 mkdir -p "$PORTABLE_DIR/lib"
+PORTABLE_DIR="$(realpath "$PORTABLE_DIR")"
 mkdir -p "$PORTABLE_DIR/plugins/platforms"
 mkdir -p "$PORTABLE_DIR/plugins/imageformats"
 mkdir -p "$PORTABLE_DIR/plugins/iconengines"
@@ -76,11 +76,10 @@ trap "rm -f $SEEN_FILE" EXIT
 resolve_libs "$PORTABLE_DIR/$APP" "$PORTABLE_DIR/lib" "$SEEN_FILE"
 
 # --- Copiar plugins de Qt desde la instalación de /opt/qt ---
-QT_PLUGIN_DIR="$QT_DIR/plugins"
-
 copy_plugins() {
     local subdir="$1"
     [ -d "$QT_PLUGIN_DIR/$subdir" ] || return 0
+    mkdir -p "$PORTABLE_DIR/plugins/$subdir"
     for plugin in "$QT_PLUGIN_DIR/$subdir"/*.so; do
         [ -f "$plugin" ] || continue
         cp "$plugin" "$PORTABLE_DIR/plugins/$subdir/"
@@ -97,9 +96,25 @@ if [ -d "$QT_PLUGIN_DIR" ]; then
     copy_plugins iconengines
     # Temas de plataforma (integración GTK)
     copy_plugins platformthemes
+    copy_plugins xcbglintegrations
+    copy_plugins wayland-shell-integration
+    copy_plugins wayland-decoration-client
+    copy_plugins wayland-graphics-integration-client
     # Estilos
     copy_plugins styles
 fi
+
+# Qt Quick carga sus plugins y archivos qmldir en tiempo de ejecución.
+for module in QML QtQuick QtQml QtQml/Models QtQml/WorkerScript; do
+    source="$QT_QML_DIR/$module"
+    [ -f "$source/qmldir" ] || continue
+    destination="$PORTABLE_DIR/qml/$module"
+    mkdir -p "$destination"
+    find "$source" -maxdepth 1 -type f \( -name qmldir -o -name '*.qml' -o -name '*.so' \) -exec cp -L {} "$destination/" \;
+    for plugin in "$destination"/*.so; do
+        [ -f "$plugin" ] && resolve_libs "$plugin" "$PORTABLE_DIR/lib" "$SEEN_FILE"
+    done
+done
 
 # --- Eliminar librerías redundantes o problemáticas ---
 rm -f "$PORTABLE_DIR/lib/libc.so.6" 2>/dev/null || true
@@ -142,6 +157,7 @@ cat > "$PORTABLE_DIR/qt.conf" << 'QTCONF'
 Prefix = .
 Plugins = plugins
 Libraries = lib
+QmlImports = qml
 QTCONF
 
 # --- Crear script de ejecución ---
@@ -153,6 +169,9 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 export LD_LIBRARY_PATH="$DIR/lib:$LD_LIBRARY_PATH"
 export QT_PLUGIN_PATH="$DIR/plugins"
 export QT_QPA_PLATFORM_PLUGIN_PATH="$DIR/plugins/platforms"
+if [[ -n "$DISPLAY" ]]; then
+    export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
+fi
 exec "$DIR/StellarExplorer" "$@"
 RUNEOF
 chmod +x "$PORTABLE_DIR/run.sh"
@@ -162,8 +181,8 @@ echo "📝 Creando StellarExplorer.desktop portable..."
 cat > "$PORTABLE_DIR/StellarExplorer.desktop" << DESKEOF
 [Desktop Entry]
 Name=Stellar Explorer (Portable)
-Exec=$(pwd)/StellarExplorer-Portable/run.sh %U
-Icon=$(pwd)/StellarExplorer-Portable/stellarexplorer.png
+Exec="$PORTABLE_DIR/run.sh" %U
+Icon=$PORTABLE_DIR/stellarexplorer.png
 Terminal=false
 Type=Application
 Categories=Qt;Utility;FileManager;
@@ -181,7 +200,7 @@ TOTAL_SIZE=$(du -sh "$PORTABLE_DIR" | cut -f1)
 echo ""
 echo "=========================================="
 echo "✅ Portable creado: $PORTABLE_DIR/"
-echo "   Qt: $("$QT_DIR/bin/qmake" -query QT_VERSION 2>/dev/null)"
+echo "   Qt: $("$QMAKE" -query QT_VERSION)"
 echo "   Tamaño total: $TOTAL_SIZE"
 echo ""
 echo "▶️  Para ejecutar:"

@@ -1,0 +1,44 @@
+QMainWindow { background: #242065; border-image: url(:/icons/stellar-background.svg) 0 0 0 0 stretch stretch; }
+QTabWidget::pane { border: 0; }
+QToolButton { color: #f4f4ff; background: #263574; border: 1px solid #57579c; border-radius: 9px; padding: 6px; }
+QTabBar::tab {
+    color: #e5e9ff;
+    border: solid transparent;
+    border-width: 0 22px;
+    border-image: url(:/icons/tab-idle.svg) 0 30 0 30 stretch stretch;
+    min-width: 148px;
+    min-height: 28px;
+    margin-top: 7px;
+    margin-right: -5px;
+    padding: 8px 4px;
+    font-size: 16px;
+}
+QTabBar::tab:selected {
+    border-image: url(:/icons/tab-active.svg) 0 30 0 30 stretch stretch;
+    color: white;
+}
+QTabBar::close-button { image: url(:/icons/line/close.svg); width: 17px; height: 17px; }
+QTabBar::close-button:hover { background: rgba(223, 207, 255, 80); border-radius: 5px; }
+QTreeView::item:selected, QListView::item:selected {
+    background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #5537ce,stop:1 #983cf1); color: white;
+}
+QToolButton:hover { background: #5443a2; }
+QToolBar, QTreeWidget, QListView, QLineEdit { border: 1px solid #525998; border-radius: 10px; color: #f6f6ff; }
+QToolBar { background: rgba(33, 43, 107, 145); padding: 7px; spacing: 6px; }
+QToolBar QToolButton { background: transparent; border-color: transparent; }
+QToolBar QToolButton:hover { background: #5443a2; border-color: #6664af; }
+QLineEdit { background: rgba(80, 96, 159, 100); padding: 6px 10px; selection-background-color: #7753da; font-size: 16px; }
+QTreeWidget { background: rgba(28, 35, 99, 155); padding: 6px; font-size: 15px; }
+QTreeView::item { height: 34px; border-radius: 6px; }
+QListView { padding: 10px; background: rgba(16, 37, 94, 80); font-size: 15px; }
+QListView::item { border-radius: 8px; }
+QWidget#brand QLabel { color: white; font-size: 21px; font-weight: bold; }
+QToolButton[windowControl="true"] { background: transparent; border: 0; min-width: 35px; font-size: 22px; }
+QToolButton[windowControl="true"]:hover { background: #6150a3; }
+QToolButton#newTabButton { min-width: 30px; min-height: 22px; font-size: 19px; border-radius: 16px; }
+QLineEdit#folderSearch { font-size: 14px; }
+QSlider::groove:horizontal { height: 5px; background: #645c9c; border-radius: 2px; }
+QSlider::sub-page:horizontal { background: #46cfff; }
+QTreeWidget QProgressBar { background: #38437d; color: white; text-align: center; border-radius: 5px; font-size: 11px; max-height: 16px; }
+QTreeWidget QProgressBar::chunk { background: #287da4; border-radius: 5px; }
+QSlider::handle:horizontal { width: 14px; margin: -5px 0; background: white; border: 1px solid #9868ff; border-radius: 7px; }

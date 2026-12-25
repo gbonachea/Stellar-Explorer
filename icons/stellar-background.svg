@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 920" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="base" x2="1" y2="1">
+      <stop stop-color="#242065"/><stop offset=".42" stop-color="#112957"/>
+      <stop offset=".76" stop-color="#291868"/><stop offset="1" stop-color="#251d63"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x2="1" y2=".65">
+      <stop stop-color="#168de3"/><stop offset=".42" stop-color="#25298f"/>
+      <stop offset=".72" stop-color="#a557fa"/><stop offset="1" stop-color="#5529a1"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#9970ff" stop-opacity=".7"/><stop offset="1" stop-color="#7942fb" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="edge" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#187fed"/><stop offset=".37" stop-color="#8460ee"/>
+      <stop offset=".62" stop-color="#7154e9"/><stop offset="1" stop-color="#c682ff"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#base)" d="M0 0h1500v920H0z"/>
+  <ellipse fill="url(#light)" cx="1410" cy="5" rx="610" ry="370"/>
+  <ellipse fill="url(#light)" cx="760" cy="920" rx="650" ry="260"/>
+  <path d="M0 760C420 870 634 904 920 688c228-172 330-214 580-276v508H0Z" fill="url(#ribbon)" opacity=".45"/>
+  <path d="M0 880c238-150 391 86 642 17 323-89 487-340 858-476" fill="none" stroke="#9765ff" stroke-width="4" opacity=".42"/>
+  <path d="M960 920c158-37 219-161 340-224 67-35 111-51 200-101v325Z" fill="#122c68" opacity=".72"/>
+  <path d="M960 920c158-37 219-161 340-224 67-35 111-51 200-101" fill="none" stroke="#7e68ff" stroke-width="4" opacity=".65"/>
+  <path d="M0 400 410 0H125L0 127ZM1500 245l-78 72 78-39ZM0 792l192-191L0 755ZM1170 920l330-312v68l-210 244Z" fill="url(#edge)" opacity=".14"/>
+  <path d="M0 912c271-34 251-114 435-73 124 28 213 32 307-4" fill="none" stroke="#4d77ff" stroke-width="2" opacity=".56"/>
+</svg>

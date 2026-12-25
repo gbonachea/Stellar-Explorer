@@ -1,5 +1,13 @@
 <RCC>
     <qresource prefix="/">
+        <file>qml/Explorer.qml</file>
+        <file>qml/Settings.qml</file>
+        <file>stellar.qss</file>
+        <file>themes.css</file>
+        <file>icons/stellar-folder.svg</file>
+        <file>icons/stellar-background.svg</file>
+        <file>icons/tab-active.svg</file>
+        <file>icons/tab-idle.svg</file>
         <file>icons/about.png</file>
         <file>icons/adelante.png</file>
         <file>icons/arriba.png</file>
@@ -16,5 +24,41 @@
         <file>icons/pegar.png</file>
         <file>icons/refrescar.png</file>
         <file>icons/renombrar.png</file>
+        <file>icons/folders/box.svg</file>
+        <file>icons/folders/desktop.svg</file>
+        <file>icons/folders/document.svg</file>
+        <file>icons/folders/download.svg</file>
+        <file>icons/folders/layers.svg</file>
+        <file>icons/folders/music.svg</file>
+        <file>icons/folders/people.svg</file>
+        <file>icons/folders/picture.svg</file>
+        <file>icons/folders/video.svg</file>
+        <file>icons/line/back.svg</file>
+        <file>icons/line/box.svg</file>
+        <file>icons/line/close.svg</file>
+        <file>icons/line/cut.svg</file>
+        <file>icons/line/delete.svg</file>
+        <file>icons/line/desktop.svg</file>
+        <file>icons/line/disk.svg</file>
+        <file>icons/line/network.svg</file>
+        <file>icons/line/server.svg</file>
+        <file>icons/line/document.svg</file>
+        <file>icons/line/download.svg</file>
+        <file>icons/line/folder.svg</file>
+        <file>icons/line/forward.svg</file>
+        <file>icons/line/gear.svg</file>
+        <file>icons/line/home.svg</file>
+        <file>icons/line/layers.svg</file>
+        <file>icons/line/music.svg</file>
+        <file>icons/line/paste.svg</file>
+        <file>icons/line/people.svg</file>
+        <file>icons/line/picture.svg</file>
+        <file>icons/line/plus.svg</file>
+        <file>icons/line/refresh.svg</file>
+        <file>icons/line/rename.svg</file>
+        <file>icons/line/search.svg</file>
+        <file>icons/line/terminal.svg</file>
+        <file>icons/line/up.svg</file>
+        <file>icons/line/video.svg</file>
     </qresource>
 </RCC>
